@@ -710,7 +710,7 @@ body {
 .league-reset { text-align:right; color:var(--text-light); font-size:10px; font-weight:900; white-space:nowrap; }
 .league-reset strong { display:block; color:var(--blue-dark); font-size:14px; }
 .leaderboard-list { padding:8px; display:flex; flex-direction:column; gap:6px; }
-.leader-row { display:flex; align-items:center; gap:10px; min-height:64px; padding:8px 10px; border:2px solid transparent; border-radius:13px; background:#fafafa; }
+.leader-row { display:flex; align-items:center; gap:12px; min-height:78px; padding:9px 12px; border:2px solid transparent; border-radius:13px; background:#fafafa; }
 .leader-row.rank-1 { background:#fff8df; border-color:#f1c84b; }
 .leader-row.rank-2 { background:#f1f4f7; border-color:#c6d0dc; }
 .leader-row.rank-3 { background:#fff0e5; border-color:#d99a69; }
@@ -719,7 +719,7 @@ body {
 .rank-1 .leader-rank { color:#b8860b; }
 .rank-2 .leader-rank { color:#718096; }
 .rank-3 .leader-rank { color:#b87345; }
-.leader-avatar { width:42px; height:42px; flex:0 0 42px; overflow:hidden; border-radius:50%; border:2px solid rgba(0,0,0,.08); background:#e8f4ff; }
+.leader-avatar { width:54px; height:54px; flex:0 0 54px; overflow:hidden; border-radius:50%; border:2px solid rgba(0,0,0,.08); background:#e8f4ff; }
 .leader-avatar img { width:100%; height:100%; object-fit:cover; display:block; }
 .avatar-fallback { width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:#536477; font-size:18px; font-weight:900; background:linear-gradient(135deg,#dff2ff,#f3e7ff); }
 .player-avatar { background:linear-gradient(135deg,#bdeaff,#d5f7c5); color:#1674a8; }
@@ -743,8 +743,8 @@ body {
 .leader-tier strong { font-size:12px; font-weight:900; }
 @media (max-width:420px) {
   .leaderboard-title h2 { font-size:22px; }
-  .leader-row { gap:7px; padding:7px; }
-  .leader-avatar { width:36px; height:36px; flex-basis:36px; }
+  .leader-row { gap:8px; min-height:70px; padding:7px 8px; }
+  .leader-avatar { width:46px; height:46px; flex-basis:46px; }
   .leader-score { min-width:66px; }
   .leader-score strong { font-size:16px; }
   .leader-tiers { gap:3px; }
