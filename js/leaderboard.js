@@ -115,7 +115,7 @@ function getWeeklyLeague() {
 
   var user = playerLeagueStats(weekKey);
   players.push({
-    id: 'player', name: S.name, avatar: null, rounds: user.rounds,
+    id: 'player', name: S.name, avatar: avatarIds[9], rounds: user.rounds,
     accuracy: user.accuracy, avgTime: user.avgTime, power: user.power, isBot: false
   });
 
@@ -142,9 +142,7 @@ function renderLeaderboard() {
 
   league.players.forEach(function (player, index) {
     var rank = index + 1;
-    var avatar = player.isBot
-      ? '<img src="pfp/' + player.avatar + '.jpg" alt="" onerror="if(!this.dataset.jpeg){this.dataset.jpeg=1;this.src=\'pfp/' + player.avatar + '.jpeg\';}else{this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\';}"><span class="avatar-fallback" style="display:none">' + esc(player.name.charAt(0).toUpperCase()) + '</span>'
-      : '<span class="avatar-fallback player-avatar">' + esc(player.name.charAt(0).toUpperCase()) + '</span>';
+    var avatar = "<img src='pfp/" + player.avatar + ".jpg' alt='' onerror=\"this.onerror=null;this.src='pfp/" + player.avatar + ".jpeg';\"><span class='avatar-fallback' style='display:none'>" + esc(player.name.charAt(0).toUpperCase()) + "</span>";
 
     rows +=
       '<div class="leader-row rank-' + (rank <= 3 ? rank : 'other') + (player.id === 'player' ? ' is-player' : '') + '">' +
