@@ -68,18 +68,34 @@ function playerLeagueStats(weekKey) {
 }
 
 function createLeagueBot(id, name, avatar, random) {
+  var tier;
   var target;
-  if (id === 0) target = 90 + random() * 3;
-  else if (id === 1) target = 87 + random() * 3;
-  else if (id === 2) target = 84 + random() * 3;
-  else target = 76 + random() * 7;
+  var avgTime;
+
+  if (id < 2) {
+    tier = 'Smart';
+    target = 82 + random() * 6;
+    avgTime = 4.3 + random() * 0.7;
+  } else if (id < 4) {
+    tier = 'Good';
+    target = 72 + random() * 8;
+    avgTime = 5.0 + random() * 0.8;
+  } else if (id < 7) {
+    tier = 'OK';
+    target = 60 + random() * 10;
+    avgTime = 5.8 + random() * 1.0;
+  } else {
+    tier = 'Dumb';
+    target = 45 + random() * 13;
+    avgTime = 6.8 + random() * 1.2;
+  }
 
   var accuracy = Math.round(target * 10) / 10;
-  var avgTime = id < 3 ? 4.0 + random() * 0.5 : 5.0 + random() * 1.5;
   return {
     id: 'bot-' + id,
     name: name,
     avatar: avatar,
+    tier: tier,
     rounds: 2 + Math.floor(random() * 5),
     accuracy: accuracy,
     avgTime: avgTime,
@@ -150,7 +166,7 @@ function renderLeaderboard() {
         '<div class="leader-avatar">' + avatar + '</div>' +
         '<div class="leader-person"><div class="leader-name">' + esc(player.name) +
           (player.id === 'player' ? ' <span class="you-tag">YOU</span>' : '') + '</div>' +
-          '<div class="leader-meta">' + (player.isBot ? 'Opponent' :
+          '<div class="leader-meta">' + (player.isBot ? player.tier + ' opponent' :
             (player.rounds ? player.rounds + ' rounds this week' : 'Play a round to get ranked')) + '</div></div>' +
         '<div class="leader-score"><strong>' + player.power.toFixed(1) + '</strong><span>POWER</span>' +
           '<small>' + (player.rounds ? player.accuracy.toFixed(1) + '% · ' + fmtSec(player.avgTime) + '/q' : '—') + '</small></div>' +
