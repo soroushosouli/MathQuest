@@ -149,46 +149,52 @@ var POOLS = {
 
 var DIFF_ORDER = ['easy', 'medium', 'hard', 'veryhard', 'expert'];
 
-function generateRound(skill) {
+function generateRoundPlan(skill, levelAccuracy, randomFn) {
   if (skill === undefined) skill = 0.5;
-
-  var plan = [];
-  var i;
+  levelAccuracy = levelAccuracy || {};
+  randomFn = randomFn || Math.random;
+  var plan = [], i;
   for (i = 0; i < 7; i++) plan.push('easy');
   for (i = 0; i < 13; i++) plan.push('medium');
   for (i = 0; i < 13; i++) plan.push('hard');
   for (i = 0; i < 7; i++) plan.push('veryhard');
   for (i = 0; i < 5; i++) plan.push('expert');
-
   if (skill >= 0.8) {
     for (i = 0; i < plan.length; i++) {
-      if (plan[i] === 'medium' && Math.random() < 0.5) plan[i] = 'hard';
-      if (plan[i] === 'hard' && Math.random() < 0.4) plan[i] = 'veryhard';
+      if (plan[i] === 'medium' && randomFn() < 0.5) plan[i] = 'hard';
+      if (plan[i] === 'hard' && randomFn() < 0.4) plan[i] = 'veryhard';
     }
   } else if (skill <= 0.4) {
     for (i = 0; i < plan.length; i++) {
-      if (plan[i] === 'veryhard' && Math.random() < 0.6) plan[i] = 'hard';
-      if (plan[i] === 'expert' && Math.random() < 0.7) plan[i] = 'veryhard';
-      if (plan[i] === 'hard' && Math.random() < 0.3) plan[i] = 'medium';
+      if (plan[i] === 'veryhard' && randomFn() < 0.6) plan[i] = 'hard';
+      if (plan[i] === 'expert' && randomFn() < 0.7) plan[i] = 'veryhard';
+      if (plan[i] === 'hard' && randomFn() < 0.3) plan[i] = 'medium';
     }
   }
-
+  for (i = 0; i < DIFF_ORDER.length; i++) {
+    var tier = DIFF_ORDER[i], accuracy = levelAccuracy[tier];
+    var target = accuracy >= 0.88 && i < DIFF_ORDER.length - 1
+      ? DIFF_ORDER[i + 1]
+      : accuracy <= 0.48 && i > 0 ? DIFF_ORDER[i - 1] : null;
+    if (target && randomFn() < 0.45) {
+      var index = plan.lastIndexOf(tier);
+      if (index !== -1) plan[index] = target;
+    }
+  }
   plan.sort(function (a, b) { return DIFF_ORDER.indexOf(a) - DIFF_ORDER.indexOf(b); });
+  return plan;
+}
 
-  var seen = {};
+function generateRound(skill, levelAccuracy) {
+  var plan = generateRoundPlan(skill, levelAccuracy), seen = {};
   return plan.map(function (diff) {
-    var pool = POOLS[diff];
-    var q, tries = 0;
-    do {
-      q = pick(pool)();
-      tries++;
-    } while (seen[q.tex] && tries < 30);
+    var pool = POOLS[diff], q, tries = 0;
+    do { q = pick(pool)(); tries++; } while (seen[q.tex] && tries < 30);
     seen[q.tex] = true;
     q.difficulty = diff;
     return q;
   });
 }
-
 function grade(userVal, answer) {
   if (Math.abs(userVal - answer) < 1e-6) return 'correct';
   var tol = Math.max(0.05, Math.abs(answer) * 0.05);
