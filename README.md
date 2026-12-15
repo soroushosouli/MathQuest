@@ -38,7 +38,3 @@ Profile pictures are loaded from `pfp/1.jpg` through `pfp/20.jpg`. If a JPG is m
 Open `index.html` in a browser or use any static file server.
 
 MathQuest uses vanilla HTML, CSS, and JavaScript. MathJax and Nunito load from CDNs. Progress is saved in browser `localStorage`; there is no account system or backend.
-
-## License
-
-MIT
