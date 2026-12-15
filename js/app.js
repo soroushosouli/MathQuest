@@ -120,6 +120,7 @@ function render() {
   else if (screen === 'quiz') body.appendChild(renderQuiz());
   else if (screen === 'summary') body.appendChild(renderSummary());
   else if (screen === 'stats') body.appendChild(renderStats());
+  else if (screen === 'leaderboard') body.appendChild(renderLeaderboard());
 
   app.appendChild(body);
 
@@ -478,95 +479,6 @@ function renderSummary() {
 
 
 /* ============================================================
-   OFFLINE WEEKLY CAT LEAGUE
-   ============================================================ */
-var BOT_NAMES = ['meowtrix','Sir Pounce','lasagna.exe','tiny menace','MochiMode','Keyboard Cat','sqrt(chaos)','bread enjoyer','Professor Paw','mlem machine','Noodle Wizard','404 braincell','Catastrophe','Toaster Bath','Lord Floof','π-rate','sleepy goblin','Quantum Meow','Potato Prime','Bean Counter'];
-function seededRandom(seed) { var state = seed >>> 0; return function () { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; }; }
-function hashString(value) { var h = 2166136261; for (var i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
-function calculatePower(accuracy, avgTime) {
-  if (!Number.isFinite(accuracy) || !Number.isFinite(avgTime) || avgTime <= 0) return 0;
-  var speedScore = clamp((10 - avgTime) / 8, 0, 1) * 100;
-  return accuracy * 0.75 + speedScore * 0.25;
-}
-function weeklyPlayerStats() {
-  var key = currentWeekKey();
-  var rounds = S.history.filter(function (record) { return record.date && weekStart(new Date(record.date + 'T12:00:00')) === key; });
-  var total = 0, correct = 0, totalTime = 0, levels = {};
-  DIFF_ORDER.forEach(function (tier) { levels[tier] = { total: 0, correct: 0 }; });
-  rounds.forEach(function (record) {
-    var count = (record.correct || 0) + (record.close || 0) + (record.wrong || 0);
-    total += count; correct += record.correct || 0;
-    totalTime += record.totalTime || ((record.avgTime || 0) * count);
-    if (record.levelStats) DIFF_ORDER.forEach(function (tier) {
-      var stat = record.levelStats[tier];
-      if (stat) { levels[tier].total += stat.total || 0; levels[tier].correct += stat.correct || 0; }
-    });
-  });
-  var accuracy = total ? correct / total * 100 : 0, avgTime = total ? totalTime / total : 0;
-  return { rounds: rounds.length, total: total, correct: correct, accuracy: accuracy, avgTime: avgTime, power: calculatePower(accuracy, avgTime), levels: levels };
-}
-function generateBot(id, weekKey, name) {
-  var random = seededRandom(hashString(weekKey + ':bot:' + id));
-  var baseAccuracy = id === 0 ? 0.965 : id === 1 ? 0.935 : [0.64,0.68,0.71,0.74,0.77,0.80,0.83][id - 2];
-  var baseTime = 3.1 + random() * 3.3, rounds = 2 + Math.floor(random() * 5);
-  var total = 0, correct = 0, totalTime = 0;
-  var penalties = { easy:0.005, medium:0.025, hard:0.05, veryhard:0.075, expert:0.10 };
-  var timeAdds = { easy:0, medium:0.35, hard:0.8, veryhard:1.25, expert:1.7 };
-  for (var r = 0; r < rounds; r++) {
-    generateRoundPlan(baseAccuracy, null, random).forEach(function (tier) {
-      total++;
-      if (random() < clamp(baseAccuracy - penalties[tier], 0.05, 0.995)) correct++;
-      totalTime += baseTime + timeAdds[tier] + random() * 1.25;
-    });
-  }
-  var accuracy = total ? correct / total * 100 : 0, avgTime = total ? totalTime / total : 0;
-  return { id:'bot-' + id, name:name, avatar:1 + Math.floor(random() * 20), rounds:rounds, accuracy:accuracy, avgTime:avgTime, power:calculatePower(accuracy,avgTime), isBot:true, label:id < 2 ? 'boss-level bot' : 'local bot' };
-}
-function getWeeklyLeaderboard() {
-  var weekKey = currentWeekKey(), random = seededRandom(hashString(weekKey + ':names'));
-  var names = BOT_NAMES.slice();
-  for (var i = names.length - 1; i > 0; i--) { var j = Math.floor(random() * (i + 1)); var t = names[i]; names[i] = names[j]; names[j] = t; }
-  var entries = [];
-  for (var b = 0; b < 9; b++) entries.push(generateBot(b, weekKey, names[b]));
-  var player = weeklyPlayerStats();
-  entries.push({ id:'player', name:S.name, avatar:0, rounds:player.rounds, accuracy:player.accuracy, avgTime:player.avgTime, power:player.power, isBot:false, label:'that is you' });
-  entries.sort(function (a,b) { return b.power-a.power || b.accuracy-a.accuracy || a.avgTime-b.avgTime; });
-  return { entries:entries, player:player, weekKey:weekKey };
-}
-function leaderboardResetText() {
-  var now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  var daysUntilMonday = (7 - ((next.getDay() + 6) % 7)) % 7;
-  if (!daysUntilMonday) daysUntilMonday = 7;
-  next.setDate(next.getDate() + daysUntilMonday);
-  var hours = Math.max(0, Math.ceil((next - now) / 3600000));
-  return Math.floor(hours / 24) ? Math.floor(hours / 24) + 'd ' + (hours % 24) + 'h' : (hours % 24) + 'h';
-}
-function renderLeaderboardHtml() {
-  var board = getWeeklyLeaderboard(), rows = '';
-  board.entries.forEach(function (entry, index) {
-    var rank = index + 1;
-    var avatar = entry.isBot
-      ? '<img src="pfp/' + entry.avatar + '.jpg" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'"><span class="avatar-fallback" style="display:none">' + esc(entry.name.charAt(0).toUpperCase()) + '</span>'
-      : '<span class="avatar-fallback player-avatar">' + esc(entry.name.charAt(0).toUpperCase()) + '</span>';
-    rows += '<div class="leader-row rank-' + (rank <= 3 ? rank : 'other') + (entry.id === 'player' ? ' is-player' : '') + '">' +
-      '<div class="leader-rank">' + (rank === 1 ? '👑' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank) + '</div>' +
-      '<div class="leader-avatar">' + avatar + '</div>' +
-      '<div class="leader-person"><div class="leader-name">' + esc(entry.name) + (entry.id === 'player' ? ' <span class="you-tag">YOU</span>' : '') + '</div>' +
-      '<div class="leader-meta">' + (entry.isBot ? entry.label : (entry.rounds ? entry.rounds + ' rounds this week' : 'Play a round to get on the board')) + '</div></div>' +
-      '<div class="leader-score"><strong>' + entry.power.toFixed(1) + '</strong><span>POWER</span><small>' + (entry.rounds ? entry.accuracy.toFixed(0) + '% · ' + fmtSec(entry.avgTime) + '/q' : '—') + '</small></div></div>';
-  });
-  var tiers = '';
-  DIFF_ORDER.forEach(function (tier) {
-    var stat = board.player.levels[tier], pct = stat.total ? Math.round(stat.correct / stat.total * 100) : null;
-    tiers += '<div class="leader-tier"><span>' + tier.charAt(0).toUpperCase() + tier.slice(1) + '</span><strong>' + (pct === null ? '—' : pct + '%') + '</strong></div>';
-  });
-  return '<div class="leaderboard-card"><div class="leaderboard-head"><div><strong>Cat League</strong><span>9 rivals · 1 human · totally offline</span></div><div class="league-reset">Resets in<strong>' + leaderboardResetText() + '</strong></div></div>' +
-    '<div class="leaderboard-list">' + rows + '</div><div class="leaderboard-foot"><div><strong>POWER</strong><span>75% accuracy + 25% speed score. Fast answers help, but accuracy matters more.</span></div></div>' +
-    '<div class="leader-tier-wrap"><div class="leader-tier-title">Your accuracy by level this week</div><div class="leader-tiers">' + tiers + '</div></div></div>';
-}
-
-/* ============================================================
    STATS
    ============================================================ */
 function renderStats() {
@@ -616,9 +528,7 @@ function renderStats() {
       '<div class="stat-row"><span class="k">' + icon('clock', 18) + ' Avg time / Q</span><span class="v">' + fmtSec(avg) + '</span></div>' +
       '<div class="stat-row"><span class="k">' + icon('zap', 18) + ' Best round time</span><span class="v">' + (S.bestRoundTime != null ? fmtSec(S.bestRoundTime) : '—') + '</span></div>' +
       '<div class="stat-row"><span class="k">' + icon('award', 18) + ' Best accuracy</span><span class="v">' + (S.bestAccuracy != null ? S.bestAccuracy + '%' : '—') + '</span></div>' +
-      '<div class="stat-row"><span class="k">' + icon('zap', 18) + ' Current POWER</span><span class="v">' + (weeklyPlayerStats().rounds ? weeklyPlayerStats().power.toFixed(1) : '—') + '</span></div>' +
     '</div>' +
-    '<div class="section-title">Weekly Leaderboard</div>' + renderLeaderboardHtml() +
     '<div class="section-title">Difficulty Mix</div>' +
     '<div class="mix-bar">' + mixSegments + '</div>' +
     '<div class="mix-legend">' + mixLegend + '</div>' +
@@ -637,6 +547,7 @@ function renderNav() {
   nav.className = 'bottom-nav';
   nav.innerHTML =
     '<button class="nav-btn ' + (screen === 'home' ? 'active' : '') + '" data-to="home">' + icon('home', 22) + ' Home</button>' +
+    '<button class="nav-btn ' + (screen === 'leaderboard' ? 'active' : '') + '" data-to="leaderboard">' + icon('trophy', 22) + ' League</button>' +
     '<button class="nav-btn ' + (screen === 'stats' ? 'active' : '') + '" data-to="stats">' + icon('bar', 22) + ' Stats</button>';
 
   var btns = nav.querySelectorAll('.nav-btn');
