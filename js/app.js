@@ -485,7 +485,7 @@ function seededRandom(seed) { var state = seed >>> 0; return function () { state
 function hashString(value) { var h = 2166136261; for (var i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 function calculatePower(accuracy, avgTime) {
-  if (!accuracy || !avgTime) return 0;
+  if (!Number.isFinite(accuracy) || !Number.isFinite(avgTime) || avgTime <= 0) return 0;
   var speedScore = clamp((10 - avgTime) / 8, 0, 1) * 100;
   return accuracy * 0.75 + speedScore * 0.25;
 }
