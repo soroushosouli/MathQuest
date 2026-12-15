@@ -69,13 +69,13 @@ function playerLeagueStats(weekKey) {
 
 function createLeagueBot(id, name, avatar, random) {
   var target;
-  if (id === 0) target = 85 + random() * 5;
-  else if (id === 1) target = 80 + random() * 5;
-  else if (id === 2) target = 75 + random() * 5;
-  else target = 52 + random() * 22;
+  if (id === 0) target = 91 + random() * 3;
+  else if (id === 1) target = 88 + random() * 3;
+  else if (id === 2) target = 85 + random() * 3;
+  else target = 78 + random() * 7;
 
   var accuracy = Math.round(target * 10) / 10;
-  var avgTime = id < 3 ? 4.6 + random() * 0.4 : 6.2 + random() * 1.8;
+  var avgTime = id < 3 ? 3.8 + random() * 0.5 : 4.8 + random() * 1.4;
   return {
     id: 'bot-' + id,
     name: name,
