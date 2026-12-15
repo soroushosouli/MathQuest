@@ -536,7 +536,7 @@ function getWeeklyLeaderboard() {
 }
 function leaderboardResetText() {
   var now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  var daysUntilMonday = (8 - ((next.getDay() + 6) % 7)) % 7;
+  var daysUntilMonday = (7 - ((next.getDay() + 6) % 7)) % 7;
   if (!daysUntilMonday) daysUntilMonday = 7;
   next.setDate(next.getDate() + daysUntilMonday);
   var hours = Math.max(0, Math.ceil((next - now) / 3600000));
