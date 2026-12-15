@@ -43,8 +43,11 @@ function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (e) {}
 }
 
-function today() { return new Date().toISOString().slice(0, 10); }
+function localDate(date) { return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0'); }
+function today() { return localDate(new Date()); }
 function dayGap(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000); }
+function weekStart(date) { var d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return localDate(d); }
+function currentWeekKey() { return weekStart(new Date()); }
 function playedToday() { return S.lastPlayedDate === today(); }
 function fmtSec(s) {
   if (s < 60) return s.toFixed(1) + 's';
@@ -53,11 +56,21 @@ function fmtSec(s) {
 
 function skill() {
   if (!S.history.length) return 0.5;
-  var recent = S.history.slice(0, 5);
-  var sum = 0;
+  var recent = S.history.slice(0, 5), sum = 0;
   for (var i = 0; i < recent.length; i++) sum += recent[i].accuracy;
-  var avgAcc = (sum / recent.length) / 100;
-  return Math.max(0, Math.min(1, avgAcc));
+  return Math.max(0, Math.min(1, (sum / recent.length) / 100));
+}
+function difficultySkill() {
+  var result = {}, keys = ['easy', 'medium', 'hard', 'veryhard', 'expert'];
+  for (var i = 0; i < keys.length; i++) {
+    var total = 0, correct = 0;
+    for (var j = 0; j < Math.min(5, S.history.length); j++) {
+      var item = S.history[j].levelStats && S.history[j].levelStats[keys[i]];
+      if (item) { total += item.total || 0; correct += item.correct || 0; }
+    }
+    if (total >= 5) result[keys[i]] = correct / total;
+  }
+  return result;
 }
 
 /* ============================================================
@@ -203,12 +216,13 @@ function startRound() {
   if (playedToday()) { toast('Already done today!'); return; }
 
   quiz = {
-    list: generateRound(skill()),
+    list: generateRound(skill(), difficultySkill()),
     i: 0,
     correct: 0,
     close: 0,
     wrong: 0,
     times: [],
+    levelStats: { easy: { total: 0, correct: 0 }, medium: { total: 0, correct: 0 }, hard: { total: 0, correct: 0 }, veryhard: { total: 0, correct: 0 }, expert: { total: 0, correct: 0 } },
     startedAt: 0,
     answered: false
   };
@@ -284,13 +298,13 @@ function renderQuiz() {
     if (!raw || raw === '-' || raw === '.') { toast('Enter an answer first'); return; }
 
     var userVal;
-    if (/^-?\d+\s*\/\s*\d+$/.test(raw)) {
-      var parts = raw.split('/');
-      userVal = Number(parts[0]) / Number(parts[1]);
-    } else {
-      userVal = parseFloat(raw);
-    }
-    if (isNaN(userVal)) { toast('Not a valid number'); return; }
+    if (/^-?\d+\s*\/\s*-?\d+$/.test(raw)) {
+      var parts = raw.split('/'), denominator = Number(parts[1]);
+      if (!denominator) { toast('Not a valid number'); return; }
+      userVal = Number(parts[0]) / denominator;
+    } else if (/^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) userVal = Number(raw);
+    else { toast('Not a valid number'); return; }
+    if (!Number.isFinite(userVal)) { toast('Not a valid number'); return; }
     submitAnswer(userVal, w);
   }
 
@@ -325,6 +339,8 @@ function submitAnswer(userVal, w) {
   var chip = w.querySelector('#timerChip');
 
   var verdict = grade(userVal, item.answer);
+  var levelStat = quiz.levelStats[item.difficulty];
+  if (levelStat) { levelStat.total++; if (verdict === 'correct') levelStat.correct++; }
   var correctAns = formatAnswer(item);
 
   var cls, iconName, html;
@@ -414,7 +430,8 @@ function finish() {
     wrong: quiz.wrong,
     accuracy: accuracy,
     avgTime: Math.round(avg * 10) / 10,
-    totalTime: Math.round(totalTime)
+    totalTime: Math.round(totalTime),
+    levelStats: quiz.levelStats
   };
   S.history.unshift(rec);
   S.lastRound = rec;
@@ -457,6 +474,96 @@ function renderSummary() {
   w.querySelector('#viewStats').onclick = function () { screen = 'stats'; render(); };
   w.querySelector('#goHome').onclick = function () { screen = 'home'; render(); };
   return w;
+}
+
+
+/* ============================================================
+   OFFLINE WEEKLY CAT LEAGUE
+   ============================================================ */
+var BOT_NAMES = ['meowtrix','Sir Pounce','lasagna.exe','tiny menace','MochiMode','Keyboard Cat','sqrt(chaos)','bread enjoyer','Professor Paw','mlem machine','Noodle Wizard','404 braincell','Catastrophe','Toaster Bath','Lord Floof','π-rate','sleepy goblin','Quantum Meow','Potato Prime','Bean Counter'];
+function seededRandom(seed) { var state = seed >>> 0; return function () { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; }; }
+function hashString(value) { var h = 2166136261; for (var i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+function calculatePower(accuracy, avgTime) {
+  if (!accuracy || !avgTime) return 0;
+  var speedScore = clamp((10 - avgTime) / 8, 0, 1) * 100;
+  return accuracy * 0.75 + speedScore * 0.25;
+}
+function weeklyPlayerStats() {
+  var key = currentWeekKey();
+  var rounds = S.history.filter(function (record) { return record.date && weekStart(new Date(record.date + 'T12:00:00')) === key; });
+  var total = 0, correct = 0, totalTime = 0, levels = {};
+  DIFF_ORDER.forEach(function (tier) { levels[tier] = { total: 0, correct: 0 }; });
+  rounds.forEach(function (record) {
+    var count = (record.correct || 0) + (record.close || 0) + (record.wrong || 0);
+    total += count; correct += record.correct || 0;
+    totalTime += record.totalTime || ((record.avgTime || 0) * count);
+    if (record.levelStats) DIFF_ORDER.forEach(function (tier) {
+      var stat = record.levelStats[tier];
+      if (stat) { levels[tier].total += stat.total || 0; levels[tier].correct += stat.correct || 0; }
+    });
+  });
+  var accuracy = total ? correct / total * 100 : 0, avgTime = total ? totalTime / total : 0;
+  return { rounds: rounds.length, total: total, correct: correct, accuracy: accuracy, avgTime: avgTime, power: calculatePower(accuracy, avgTime), levels: levels };
+}
+function generateBot(id, weekKey, name) {
+  var random = seededRandom(hashString(weekKey + ':bot:' + id));
+  var baseAccuracy = id === 0 ? 0.965 : id === 1 ? 0.935 : [0.64,0.68,0.71,0.74,0.77,0.80,0.83][id - 2];
+  var baseTime = 3.1 + random() * 3.3, rounds = 2 + Math.floor(random() * 5);
+  var total = 0, correct = 0, totalTime = 0;
+  var penalties = { easy:0.005, medium:0.025, hard:0.05, veryhard:0.075, expert:0.10 };
+  var timeAdds = { easy:0, medium:0.35, hard:0.8, veryhard:1.25, expert:1.7 };
+  for (var r = 0; r < rounds; r++) {
+    generateRoundPlan(baseAccuracy, null, random).forEach(function (tier) {
+      total++;
+      if (random() < clamp(baseAccuracy - penalties[tier], 0.05, 0.995)) correct++;
+      totalTime += baseTime + timeAdds[tier] + random() * 1.25;
+    });
+  }
+  var accuracy = total ? correct / total * 100 : 0, avgTime = total ? totalTime / total : 0;
+  return { id:'bot-' + id, name:name, avatar:1 + Math.floor(random() * 20), rounds:rounds, accuracy:accuracy, avgTime:avgTime, power:calculatePower(accuracy,avgTime), isBot:true, label:id < 2 ? 'boss-level bot' : 'local bot' };
+}
+function getWeeklyLeaderboard() {
+  var weekKey = currentWeekKey(), random = seededRandom(hashString(weekKey + ':names'));
+  var names = BOT_NAMES.slice();
+  for (var i = names.length - 1; i > 0; i--) { var j = Math.floor(random() * (i + 1)); var t = names[i]; names[i] = names[j]; names[j] = t; }
+  var entries = [];
+  for (var b = 0; b < 9; b++) entries.push(generateBot(b, weekKey, names[b]));
+  var player = weeklyPlayerStats();
+  entries.push({ id:'player', name:S.name, avatar:0, rounds:player.rounds, accuracy:player.accuracy, avgTime:player.avgTime, power:player.power, isBot:false, label:'that is you' });
+  entries.sort(function (a,b) { return b.power-a.power || b.accuracy-a.accuracy || a.avgTime-b.avgTime; });
+  return { entries:entries, player:player, weekKey:weekKey };
+}
+function leaderboardResetText() {
+  var now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var daysUntilMonday = (8 - ((next.getDay() + 6) % 7)) % 7;
+  if (!daysUntilMonday) daysUntilMonday = 7;
+  next.setDate(next.getDate() + daysUntilMonday);
+  var hours = Math.max(0, Math.ceil((next - now) / 3600000));
+  return Math.floor(hours / 24) ? Math.floor(hours / 24) + 'd ' + (hours % 24) + 'h' : (hours % 24) + 'h';
+}
+function renderLeaderboardHtml() {
+  var board = getWeeklyLeaderboard(), rows = '';
+  board.entries.forEach(function (entry, index) {
+    var rank = index + 1;
+    var avatar = entry.isBot
+      ? '<img src="pfp/' + entry.avatar + '.jpg" alt="" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'"><span class="avatar-fallback" style="display:none">' + esc(entry.name.charAt(0).toUpperCase()) + '</span>'
+      : '<span class="avatar-fallback player-avatar">' + esc(entry.name.charAt(0).toUpperCase()) + '</span>';
+    rows += '<div class="leader-row rank-' + (rank <= 3 ? rank : 'other') + (entry.id === 'player' ? ' is-player' : '') + '">' +
+      '<div class="leader-rank">' + (rank === 1 ? '👑' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank) + '</div>' +
+      '<div class="leader-avatar">' + avatar + '</div>' +
+      '<div class="leader-person"><div class="leader-name">' + esc(entry.name) + (entry.id === 'player' ? ' <span class="you-tag">YOU</span>' : '') + '</div>' +
+      '<div class="leader-meta">' + (entry.isBot ? entry.label : (entry.rounds ? entry.rounds + ' rounds this week' : 'Play a round to get on the board')) + '</div></div>' +
+      '<div class="leader-score"><strong>' + entry.power.toFixed(1) + '</strong><span>POWER</span><small>' + (entry.rounds ? entry.accuracy.toFixed(0) + '% · ' + fmtSec(entry.avgTime) + '/q' : '—') + '</small></div></div>';
+  });
+  var tiers = '';
+  DIFF_ORDER.forEach(function (tier) {
+    var stat = board.player.levels[tier], pct = stat.total ? Math.round(stat.correct / stat.total * 100) : null;
+    tiers += '<div class="leader-tier"><span>' + tier.charAt(0).toUpperCase() + tier.slice(1) + '</span><strong>' + (pct === null ? '—' : pct + '%') + '</strong></div>';
+  });
+  return '<div class="leaderboard-card"><div class="leaderboard-head"><div><strong>Cat League</strong><span>9 rivals · 1 human · totally offline</span></div><div class="league-reset">Resets in<strong>' + leaderboardResetText() + '</strong></div></div>' +
+    '<div class="leaderboard-list">' + rows + '</div><div class="leaderboard-foot"><div><strong>POWER</strong><span>75% accuracy + 25% speed score. Fast answers help, but accuracy matters more.</span></div></div>' +
+    '<div class="leader-tier-wrap"><div class="leader-tier-title">Your accuracy by level this week</div><div class="leader-tiers">' + tiers + '</div></div></div>';
 }
 
 /* ============================================================
@@ -509,7 +616,9 @@ function renderStats() {
       '<div class="stat-row"><span class="k">' + icon('clock', 18) + ' Avg time / Q</span><span class="v">' + fmtSec(avg) + '</span></div>' +
       '<div class="stat-row"><span class="k">' + icon('zap', 18) + ' Best round time</span><span class="v">' + (S.bestRoundTime != null ? fmtSec(S.bestRoundTime) : '—') + '</span></div>' +
       '<div class="stat-row"><span class="k">' + icon('award', 18) + ' Best accuracy</span><span class="v">' + (S.bestAccuracy != null ? S.bestAccuracy + '%' : '—') + '</span></div>' +
+      '<div class="stat-row"><span class="k">' + icon('zap', 18) + ' Current POWER</span><span class="v">' + (weeklyPlayerStats().rounds ? weeklyPlayerStats().power.toFixed(1) : '—') + '</span></div>' +
     '</div>' +
+    '<div class="section-title">Weekly Leaderboard</div>' + renderLeaderboardHtml() +
     '<div class="section-title">Difficulty Mix</div>' +
     '<div class="mix-bar">' + mixSegments + '</div>' +
     '<div class="mix-legend">' + mixLegend + '</div>' +
@@ -565,7 +674,7 @@ function toast(msg) {
 function confetti() {
   var c = document.getElementById('confetti-container');
   var colors = ['#58cc02', '#1cb0f6', '#ffc800', '#ce82ff', '#ff4b4b', '#ff9600'];
-  for (var i = 0; i < 70; i++) {
+  for (let i = 0; i < 70; i++) {
     var el = document.createElement('div');
     el.className = 'confetti';
     el.style.left = Math.random() * 100 + '%';
@@ -575,7 +684,7 @@ function confetti() {
     el.style.width = (6 + Math.random() * 8) + 'px';
     el.style.height = (8 + Math.random() * 10) + 'px';
     c.appendChild(el);
-    setTimeout(function () { el.remove(); }, 4000);
+    setTimeout(function (piece) { piece.remove(); }, 4000, el);
   }
 }
 
