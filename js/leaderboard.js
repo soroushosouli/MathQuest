@@ -75,7 +75,7 @@ function createLeagueBot(id, name, random) {
   else target = 52 + random() * 22;
 
   var accuracy = Math.round(target * 10) / 10;
-  var avgTime = 4.2 + random() * 2.8;
+  var avgTime = id < 3 ? 4.6 + random() * 0.4 : 6.2 + random() * 1.8;
   return {
     id: 'bot-' + id,
     name: name,
