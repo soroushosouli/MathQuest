@@ -67,7 +67,7 @@ function playerLeagueStats(weekKey) {
   };
 }
 
-function createLeagueBot(id, name, random) {
+function createLeagueBot(id, name, avatar, random) {
   var target;
   if (id === 0) target = 85 + random() * 5;
   else if (id === 1) target = 80 + random() * 5;
@@ -79,7 +79,7 @@ function createLeagueBot(id, name, random) {
   return {
     id: 'bot-' + id,
     name: name,
-    avatar: 1 + Math.floor(random() * 20),
+    avatar: avatar,
     rounds: 2 + Math.floor(random() * 5),
     accuracy: accuracy,
     avgTime: avgTime,
@@ -100,9 +100,17 @@ function getWeeklyLeague() {
     names[j] = temp;
   }
 
+  var avatarIds = Array.from({ length: 20 }, function (_, index) { return index + 1; });
+  for (var a = avatarIds.length - 1; a > 0; a--) {
+    var b = Math.floor(random() * (a + 1));
+    var avatarTemp = avatarIds[a];
+    avatarIds[a] = avatarIds[b];
+    avatarIds[b] = avatarTemp;
+  }
+
   var players = [];
   for (var bot = 0; bot < 9; bot++) {
-    players.push(createLeagueBot(bot, names[bot], random));
+    players.push(createLeagueBot(bot, names[bot], avatarIds[bot], random));
   }
 
   var user = playerLeagueStats(weekKey);
